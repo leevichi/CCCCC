@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>뉴스 검색 챗봇</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5f5f5;
+      --surface: #fff;
+      --border: #e5e5e5;
+      --primary: #e85d04;
+      --primary-hover: #d45304;
+      --primary-light: #fff0e6;
+      --text: #1a1a1a;
+      --text-muted: #6b6b6b;
+      --bot-bg: #fafafa;
+      --user-bg: #fff0e6;
+      --success: #2d6a4f;
+      --error: #c1121f;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .layout {
+      max-width: 680px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      box-shadow: 0 0 0 1px var(--border);
+    }
+
+    .header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .header h1 { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+    .header p { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .message {
+      max-width: 92%;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+    }
+    .message.bot {
+      align-self: flex-start;
+      background: var(--bot-bg);
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+    }
+    .message.user {
+      align-self: flex-end;
+      background: var(--user-bg);
+      border: 1px solid rgba(232,93,4,0.2);
+      color: var(--text);
+    }
+    .message .meta {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .message.user .meta { color: var(--primary); }
+
+    .articles {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .article {
+      display: block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 8px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .article:hover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .article .title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--primary);
+      line-height: 1.3;
+    }
+    .article .summary {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .article .source-date { font-size: 0.65rem; color: var(--text-muted); margin-top: 2px; }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .input-row input {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-family: inherit;
+      outline: none;
+      background: var(--surface);
+    }
+    .input-row input:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .input-row input::placeholder { color: var(--text-muted); }
+    .input-row button {
+      padding: 6px 14px;
+      border: none;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .input-row button:hover { background: var(--primary-hover); }
+    .input-row button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .action-bar {
+      display: flex;
+      gap: 4px;
+      padding: 5px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .action-bar button {
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .action-bar button:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+
+    .chat-row {
+      display: flex;
+      gap: 6px;
+      padding: 6px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .chat-row input {
+      flex: 1;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: inherit;
+      outline: none;
+      background: var(--surface);
+    }
+    .chat-row input:focus { border-color: var(--primary); }
+    .chat-row input::placeholder { color: var(--text-muted); }
+    .chat-row button {
+      padding: 5px 12px;
+      border: none;
+      border-radius: 6px;
+      background: var(--success);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .chat-row button:hover { opacity: 0.9; }
+
+    .history-panel {
+      padding: 6px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      max-height: 140px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .history-panel h4 { font-size: 0.75rem; margin-bottom: 4px; color: var(--text-muted); font-weight: 600; }
+    .history-item {
+      padding: 4px 6px;
+      margin-bottom: 3px;
+      background: var(--surface);
+      border-radius: 4px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid transparent;
+    }
+    .history-item:hover { background: var(--primary-light); border-color: var(--border); }
+    .history-item .keyword { font-weight: 500; color: var(--primary); }
+    .history-item .meta { font-size: 0.7rem; color: var(--text-muted); }
+
+    .typing {
+      align-self: flex-start;
+      padding: 6px 10px;
+      background: var(--bot-bg);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .typing span {
+      display: inline-block;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      margin: 0 1px;
+      animation: dot 1.2s infinite both;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.15s; }
+    .typing span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes dot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header class="header">
+      <h1>뉴스 검색</h1>
+      <p>키워드 입력 → 최신 뉴스 10건 · AI 요약 · 대화 · 저장</p>
+    </header>
+
+    <div class="messages" id="messages">
+      <div class="message bot">
+        <div class="meta">챗봇</div>
+        검색할 키워드를 입력해 주세요. (예: 인공지능, 삼성전자, 부동산)
+      </div>
+    </div>
+
+    <div class="action-bar" id="actionBar" style="display: none;">
+      <button type="button" id="saveBtn">저장</button>
+      <button type="button" id="historyBtn">저장 목록</button>
+    </div>
+
+    <div id="historyPanel" class="history-panel" style="display: none;">
+      <h4>저장된 검색</h4>
+      <div id="historyList"></div>
+    </div>
+
+    <div class="chat-row" id="chatRow" style="display: none;">
+      <input type="text" id="chatInput" placeholder="이 뉴스에 대해 질문하기" autocomplete="off" />
+      <button type="button" id="chatBtn">질문</button>
+    </div>
+
+    <div class="input-row">
+      <input type="text" id="keyword" placeholder="키워드 입력 후 Enter 또는 전송" autocomplete="off" />
+      <button type="button" id="sendBtn">전송</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const keywordEl = document.getElementById('keyword');
+    const sendBtn = document.getElementById('sendBtn');
+    const actionBar = document.getElementById('actionBar');
+    const chatRow = document.getElementById('chatRow');
+    const chatInput = document.getElementById('chatInput');
+    const chatBtn = document.getElementById('chatBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const historyBtn = document.getElementById('historyBtn');
+    const historyPanel = document.getElementById('historyPanel');
+    const historyList = document.getElementById('historyList');
+
+    let currentKeyword = '';
+    let currentArticles = [];
+    let chatHistory = [];
+
+    function addMessage(role, content, articles = null) {
+      const div = document.createElement('div');
+      div.className = `message ${role}`;
+      const meta = role === 'bot' ? '챗봇' : '나';
+      let html = `<div class="meta">${meta}</div>`;
+      html += content.replace(/\n/g, '<br>');
+      if (articles && articles.length > 0) {
+        html += '<div class="articles">';
+        articles.forEach(a => {
+          const href = escapeHtml(a.link || '#');
+          const title = escapeHtml(a.title || '');
+          const summary = a.summary ? escapeHtml(truncate(a.summary, 80)) : '';
+          const metaStr = escapeHtml((a.source || '') + (a.published ? ' · ' + a.published : ''));
+          html += `<a class="article" href="${href}" target="_blank" rel="noopener">
+            <div class="title">${title}</div>
+            ${summary ? `<div class="summary">${summary}</div>` : ''}
+            <div class="source-date">${metaStr}</div>
+          </a>`;
+        });
+        html += '</div>';
+      }
+      div.innerHTML = html;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      if (!s) return '';
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    function truncate(s, len) {
+      if (!s || s.length <= len) return s;
+      return s.slice(0, len) + '…';
+    }
+
+    function showTyping() {
+      const div = document.createElement('div');
+      div.className = 'typing';
+      div.id = 'typing-indicator';
+      div.innerHTML = '<span></span><span></span><span></span>';
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function hideTyping() {
+      const el = document.getElementById('typing-indicator');
+      if (el) el.remove();
+    }
+
+    function setCurrentNews(keyword, articles) {
+      currentKeyword = keyword;
+      currentArticles = articles || [];
+      chatHistory = [];
+      if (currentArticles.length > 0) {
+        actionBar.style.display = 'flex';
+        chatRow.style.display = 'flex';
+      } else {
+        actionBar.style.display = 'none';
+        chatRow.style.display = 'none';
+      }
+    }
+
+    async function searchNews() {
+      const keyword = keywordEl.value.trim();
+      if (!keyword) return;
+
+      addMessage('user', `"${keyword}" 검색`);
+      keywordEl.value = '';
+      sendBtn.disabled = true;
+      showTyping();
+
+      try {
+        const res = await fetch('/api/news', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyword }),
+        });
+        const data = await res.json();
+        hideTyping();
+
+        if (!res.ok) {
+          addMessage('bot', data.error || '요청 처리 중 오류가 발생했습니다.', null);
+          setCurrentNews('', []);
+          return;
+        }
+
+        if (!data.ok) {
+          addMessage('bot', data.error || '검색에 실패했습니다.', null);
+          setCurrentNews('', []);
+          return;
+        }
+
+        const text = data.summary_text || `'${data.keyword}' 관련 뉴스 ${data.count}건입니다.`;
+        addMessage('bot', text, data.articles || []);
+        setCurrentNews(data.keyword, data.articles || []);
+      } catch (err) {
+        hideTyping();
+        addMessage('bot', '네트워크 오류가 발생했습니다. 서버가 실행 중인지 확인해 주세요.', null);
+        setCurrentNews('', []);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    async function saveCurrent() {
+      if (!currentKeyword || currentArticles.length === 0) {
+        alert('저장할 뉴스가 없습니다. 먼저 키워드로 뉴스를 검색해 주세요.');
+        return;
+      }
+      saveBtn.disabled = true;
+      try {
+        const res = await fetch('/api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyword: currentKeyword, articles: currentArticles }),
+        });
+        const data = await res.json();
+        if (data.ok) alert('저장되었습니다.');
+        else alert(data.error || '저장에 실패했습니다.');
+      } catch (err) {
+        alert('네트워크 오류가 발생했습니다.');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
+
+    async function loadHistoryList() {
+      const isVisible = historyPanel.style.display !== 'none';
+      historyPanel.style.display = isVisible ? 'none' : 'block';
+      if (historyPanel.style.display === 'none') return;
+      historyList.innerHTML = '로딩 중...';
+      try {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+        if (!data.ok || !data.history || data.history.length === 0) {
+          historyList.innerHTML = '<p style="color:var(--text-muted);font-size:0.8rem;">저장된 검색이 없습니다.</p>';
+          return;
+        }
+        historyList.innerHTML = data.history.map(h => `
+          <div class="history-item" data-id="${h.id}">
+            <span class="keyword">${escapeHtml(h.keyword)}</span>
+            <span class="meta">${escapeHtml(h.saved_at)} · ${h.count}건</span>
+          </div>
+        `).join('');
+        historyList.querySelectorAll('.history-item').forEach(el => {
+          el.addEventListener('click', () => loadHistoryEntry(Number(el.dataset.id)));
+        });
+      } catch (err) {
+        historyList.innerHTML = '<p style="color:var(--error);font-size:0.8rem;">목록을 불러오지 못했습니다.</p>';
+      }
+    }
+
+    async function loadHistoryEntry(id) {
+      try {
+        const res = await fetch(`/api/history/${id}`);
+        const data = await res.json();
+        if (!data.ok || !data.entry) return;
+        const e = data.entry;
+        setCurrentNews(e.keyword, e.articles || []);
+        const text = `[저장된 검색] "${e.keyword}" · ${(e.articles || []).length}건 (${e.saved_at})`;
+        addMessage('bot', text, e.articles || []);
+        historyPanel.style.display = 'none';
+      } catch (err) {}
+    }
+
+    async function sendChat() {
+      const message = chatInput.value.trim();
+      if (!message || currentArticles.length === 0) return;
+      addMessage('user', message);
+      chatHistory.push({ role: 'user', content: message });
+      chatInput.value = '';
+      chatBtn.disabled = true;
+      showTyping();
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message,
+            keyword: currentKeyword,
+            articles: currentArticles,
+            history: chatHistory.slice(0, -1),
+          }),
+        });
+        const data = await res.json();
+        hideTyping();
+        if (data.ok && data.reply) {
+          addMessage('bot', data.reply, null);
+          chatHistory.push({ role: 'assistant', content: data.reply });
+        } else {
+          addMessage('bot', data.error || '답변을 생성하지 못했습니다.', null);
+        }
+      } catch (err) {
+        hideTyping();
+        addMessage('bot', '네트워크 오류가 발생했습니다.', null);
+      } finally {
+        chatBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener('click', searchNews);
+    keywordEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') searchNews(); });
+    saveBtn.addEventListener('click', saveCurrent);
+    historyBtn.addEventListener('click', loadHistoryList);
+    chatBtn.addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+  </script>
+</body>
+</html>
